@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 fcecodec_blender.py - Blender (.fce) Import/Export Add-on
-Supports Blender 5.x, 4.x, 4.5 LTS, 4.2 LTS, and 3.6 LTS on Windows, Linux, and macOS.
+Supports Blender 5.0, 4.x, 4.5 LTS, 4.2 LTS, and 3.6 LTS on Windows, Linux, and macOS.
 
 INSTALLATION:
     1. Edit > Preferences > Add-ons > Install... > fcecodec_blender.py
@@ -53,7 +53,7 @@ TUTORIAL:
 bl_info = {
     "name": "fcecodec_blender",
     "author": "Benjamin Futasz",
-    "version": (3, 21),
+    "version": (3, 22),
     "blender": (3, 6, 0),
     "location": "File > Import/Export > Need For Speed (.fce)",
     "description": "Imports & Exports Need For Speed (.fce) files, powered by fcecodec",
@@ -63,6 +63,8 @@ bl_info = {
 DEV_MODE = False
 
 import colorsys
+import importlib
+import importlib.metadata
 import pathlib
 import re
 import shutil
@@ -71,37 +73,61 @@ import sys
 import tempfile
 import time
 
-def pip_install(package, upgrade=False, pre=False, min_version: str | None = None, max_version: str | None = None):
-    _call = [sys.executable, "-m", "pip", "install"]
-    if upgrade:
-        _call.append("-U")
-    if pre:
-        _call.append("--pre")
-    if min_version and max_version is None:
-        _call.append(f"{package}>={min_version}")
-    elif min_version and max_version:
-        _call.append(f"\"{package}>={min_version},<={max_version}\"")
-    else:
-        _call.append(package)
-    FCEC_print("pip_install:", " ".join(_call))
-    subprocess.check_call(" ".join(_call), shell=False)
+if DEV_MODE:
+    def FCEC_print(*args, **kwargs):
+        print(*args, **kwargs)
+else:
+    def FCEC_print(*args, **kwargs):
+        pass
 
-def version_compatible(v: str, min_version: str, max_version: str) -> bool:
-    maj1, minor1 = v.split(".")
-    maj_min, minor_min = min_version.split(".")
-    maj_max, minor_max = max_version.split(".")
-    FCEC_print(f"version_compatible: {int(maj_min) >= int(maj1) <= int(maj_max) and int(minor_min) >= int(minor1) <= int(minor_max)}")
-    return int(maj_min) >= int(maj1) <= int(maj_max) and int(minor_min) >= int(minor1) <= int(minor_max)
-
-def try_loading_module(module_name: str, min_version: str, max_version: str):
+def try_loading_module(module_name: str, min_version: str, max_version: str, pre: bool = False, dist_name: str | None = None):
+    def _pip_install(package, upgrade=False, pre=False, min_version: str | None = None, max_version: str | None = None):
+        _call = [sys.executable, "-m", "pip", "install"]
+        if upgrade:
+            _call.append("-U")
+        if pre:
+            _call.append("--pre")
+        if min_version and max_version is None:
+            _call.append(f"{package}>={min_version}")
+        elif min_version and max_version:
+            _call.append(f"\"{package}>={min_version},<={max_version}\"")
+        else:
+            _call.append(package)
+        FCEC_print("_pip_install:", " ".join(_call))
+        subprocess.check_call(" ".join(_call), shell=False)
+    def _version_compatible(v: str, min_version: str, max_version: str) -> bool:
+        def _parse_version(v: str) -> tuple:
+            match = re.match(r"^(\d+(?:\.\d+)*)(?:([a-zA-Z]+)(\d+))?$", v.strip())
+            if not match:
+                raise ValueError(f"Invalid version format: {v}")
+            nums_str, pre_tag, pre_num = match.groups()
+            nums = [int(x) for x in nums_str.split(".")]
+            while len(nums) < 3:
+                nums.append(0)
+            pre_tuple = (0, pre_tag.lower(), int(pre_num)) if pre_tag else (1,)
+            return (tuple(nums), pre_tuple)
+        FCEC_print(f"{v}: _version_compatible: {(_parse_version(min_version) <= _parse_version(v) <= _parse_version(max_version))}")
+        return (_parse_version(min_version) <= _parse_version(v) <= _parse_version(max_version))
+    pkg_name = dist_name or module_name
+    def _get_version(mod) -> str:
+        try:
+            return importlib.metadata.version(pkg_name)
+        except importlib.metadata.PackageNotFoundError:
+            return mod.__version__
     try:
-        module = __import__(module_name)
-        if not version_compatible(module.__version__, min_version, max_version):
-            pip_install(module_name, upgrade=True, min_version=min_version, max_version=max_version)
-            module = __import__(module_name)
-    except ImportError:
-        pip_install(module_name, upgrade=True, min_version=min_version, max_version=max_version)
-        module = __import__(module_name)
+        module = importlib.import_module(module_name)
+        if _version_compatible(_get_version(module), min_version, max_version):
+            return module
+    except (ImportError, AttributeError):
+        pass
+    _pip_install(pkg_name, upgrade=True, pre=pre, min_version=min_version, max_version=max_version)
+    for name in list(sys.modules):
+        if name == module_name or name.startswith(f"{module_name}."):
+            del sys.modules[name]
+    importlib.invalidate_caches()
+    module = importlib.import_module(module_name)
+    if not _version_compatible(_get_version(module), min_version, max_version):
+        raise RuntimeError(f"Installed {pkg_name} does not meet version constraints [{min_version}, {max_version}].")
     return module
 
 min_fcecodec_version = "1.14"
@@ -112,11 +138,9 @@ min_unvivtool_version = "3.12"
 max_unvivtool_version = "3.49"
 uvt = try_loading_module("unvivtool", min_unvivtool_version, max_unvivtool_version)
 
-try:
-    import tinyobjloader
-except ImportError:
-    pip_install("tinyobjloader", upgrade=True, pre=True)
-    import tinyobjloader
+min_tinyobjloader_version = "2.0.0rc9"
+max_tinyobjloader_version = "2.0.0rc13"  # last cp310 support
+tobj = try_loading_module("tinyobjloader", min_tinyobjloader_version, max_tinyobjloader_version)
 
 import numpy as np
 
@@ -134,13 +158,6 @@ from bpy.types import (Operator,
                        PropertyGroup,
                        UIList)
 from bpy_extras.io_utils import ImportHelper, ExportHelper
-
-if DEV_MODE:
-    def FCEC_print(*args, **kwargs):
-        print(*args, **kwargs)
-else:
-    def FCEC_print(*args, **kwargs):
-        pass
 
 # wrappers
 def ReorderTriagsTransparentDetachedAndToLast(mesh, pid_opaq):
@@ -281,8 +298,8 @@ def DeleteEmptyParts(mesh):
 # -------------------------------------- tinyobjloader wrappers
 def LoadObj(filename):
     """src: https://github.com/tinyobjloader/tinyobjloader/blob/master/python/sample.py"""
-    reader = tinyobjloader.ObjReader()
-    config = tinyobjloader.ObjReaderConfig()
+    reader = tobj.ObjReader()
+    config = tobj.ObjReaderConfig()
     config.triangulate = False
     ret = reader.ParseFromFile(str(filename), config)
     if ret is False:
@@ -1131,8 +1148,6 @@ def unvivtool_integration(path):
             fce_idx = np.where([f.lower().endswith(".fce") for f in files])[0]
             fce_idx = fce_idx[validity_bitmap[fce_idx] == 1]  # only valid files
         except IndexError:
-            pip_install("unvivtool", upgrade=True, version=min_unvivtool_version)
-            import unvivtool as uvt
             validity_bitmap = np.array(vd.get("bitmap", []))
             fce_idx = np.where([f.lower().endswith(".fce") for f in files])[0]
             fce_idx = fce_idx[validity_bitmap[fce_idx] == 1]  # only valid files
@@ -1625,7 +1640,7 @@ class FcecodecExport(Operator, ExportHelper):
                 "This format does not feature damage models."),
                ("4", "NFS:HS (.fce)",
                 "Exports a single file, compatible with NFS: High Stakes. "
-                "Includes damage models. Also a common FCE exchange format. "),
+                "Includes damage models. Also a common FCE exchange format."),
                ("4M", "MCO (.fce)",
                 "Exports a single file, compatible with Motor City Online. "
                 "Includes damage models."),),
