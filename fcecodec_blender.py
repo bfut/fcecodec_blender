@@ -53,7 +53,7 @@ TUTORIAL:
 bl_info = {
     "name": "fcecodec_blender",
     "author": "Benjamin Futasz",
-    "version": (3, 25),
+    "version": (3, 26),
     "blender": (3, 6, 0),
     "location": "File > Import/Export > Need For Speed (.fce)",
     "description": "Imports & Exports Need For Speed (.fce) files, powered by fcecodec",
@@ -134,7 +134,7 @@ min_fcecodec_version = "1.16"
 max_fcecodec_version = "2.49"
 fc = try_loading_module("fcecodec", min_fcecodec_version, max_fcecodec_version)
 
-min_unvivtool_version = "3.15"
+min_unvivtool_version = "3.17"
 max_unvivtool_version = "3.49"
 uvt = try_loading_module("unvivtool", min_unvivtool_version, max_unvivtool_version)
 
