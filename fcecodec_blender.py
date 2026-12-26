@@ -53,7 +53,7 @@ TUTORIAL:
 bl_info = {
     "name": "fcecodec_blender",
     "author": "Benjamin Futasz",
-    "version": (3, 24),
+    "version": (3, 25),
     "blender": (3, 6, 0),
     "location": "File > Import/Export > Need For Speed (.fce)",
     "description": "Imports & Exports Need For Speed (.fce) files, powered by fcecodec",
@@ -1488,7 +1488,7 @@ class FcecodecImport(Operator, ImportHelper):
                 print(f"files: {files}")
                 active_fce = sce.fce_files[sce.active_fce_files_index].name
                 active_fce_idx = np.where(files == active_fce)
-                if len(active_fce_idx) < 1:
+                if active_fce_idx[0].size < 1:
                     print("Warning: Selected FCE file not found in selected VIV archive")
                     return None, None, tempfiles
                 active_fce_idx = active_fce_idx[0]
