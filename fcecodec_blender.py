@@ -53,7 +53,7 @@ TUTORIAL:
 bl_info = {
     "name": "fcecodec_blender",
     "author": "Benjamin Futasz",
-    "version": (3, 22),
+    "version": (3, 23),
     "blender": (3, 6, 0),
     "location": "File > Import/Export > Need For Speed (.fce)",
     "description": "Imports & Exports Need For Speed (.fce) files, powered by fcecodec",
@@ -130,11 +130,11 @@ def try_loading_module(module_name: str, min_version: str, max_version: str, pre
         raise RuntimeError(f"Installed {pkg_name} does not meet version constraints [{min_version}, {max_version}].")
     return module
 
-min_fcecodec_version = "1.14"
+min_fcecodec_version = "1.16"
 max_fcecodec_version = "2.49"
 fc = try_loading_module("fcecodec", min_fcecodec_version, max_fcecodec_version)
 
-min_unvivtool_version = "3.12"
+min_unvivtool_version = "3.15"
 max_unvivtool_version = "3.49"
 uvt = try_loading_module("unvivtool", min_unvivtool_version, max_unvivtool_version)
 
