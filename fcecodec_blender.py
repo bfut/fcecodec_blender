@@ -53,7 +53,7 @@ TUTORIAL:
 bl_info = {
     "name": "fcecodec_blender",
     "author": "Benjamin Futasz",
-    "version": (3, 23),
+    "version": (3, 24),
     "blender": (3, 6, 0),
     "location": "File > Import/Export > Need For Speed (.fce)",
     "description": "Imports & Exports Need For Speed (.fce) files, powered by fcecodec",
@@ -1498,7 +1498,7 @@ class FcecodecImport(Operator, ImportHelper):
                     if len(active_tga_idx) > 0:
                         active_tga_idx = active_tga_idx[0]
                 else:
-                    active_tga_idx = np.array([])
+                    active_tga_idx = np.array([], dtype=int)
 
                 print(f"active_fce_idx: {active_fce_idx}")
                 print(f"active_tga_idx: {active_tga_idx}")
